@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bestprac</title>
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="topbar">
+        <div>
+          <h1>Bestprac</h1>
+          <p>NPM project practice checks for lockfiles, runtime support, maintenance, and developer tooling.</p>
+        </div>
+        <div class="score-panel" aria-live="polite">
+          <span class="score-label">Score</span>
+          <strong id="score">--</strong>
+        </div>
+      </section>
+
+      <section class="scan-panel" aria-label="Project scan">
+        <form id="scan-form">
+          <label for="project-path">Project path</label>
+          <div class="scan-row">
+            <input
+              id="project-path"
+              name="path"
+              type="text"
+              value="/Users/omardelrio/Documents/bestprac"
+              autocomplete="off"
+            />
+            <button type="submit">Analyze</button>
+          </div>
+          <label class="toggle">
+            <input id="registry-toggle" type="checkbox" checked />
+            <span>Check npm registry metadata</span>
+          </label>
+        </form>
+      </section>
+
+      <section class="summary-grid" aria-label="Summary">
+        <div class="metric pass"><span>Pass</span><strong id="pass-count">0</strong></div>
+        <div class="metric warn"><span>Warn</span><strong id="warn-count">0</strong></div>
+        <div class="metric fail"><span>Fail</span><strong id="fail-count">0</strong></div>
+        <div class="metric info"><span>Info</span><strong id="info-count">0</strong></div>
+      </section>
+
+      <section class="content-grid">
+        <div class="results-column">
+          <div class="section-heading">
+            <h2>Checks</h2>
+            <select id="category-filter" aria-label="Filter checks by category">
+              <option value="all">All categories</option>
+            </select>
+          </div>
+          <div id="checks" class="check-list"></div>
+        </div>
+
+        <aside class="tools-column">
+          <h2>Tooling</h2>
+          <div id="tools" class="tool-list"></div>
+        </aside>
+      </section>
+    </main>
+  </body>
+</html>

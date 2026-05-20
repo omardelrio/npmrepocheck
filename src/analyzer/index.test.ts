@@ -1,0 +1,231 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { analyzeProject } from "./index.js";
+
+let tempDirs: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(tempDirs.map((dir) => rm(dir, { recursive: true, force: true })));
+  tempDirs = [];
+});
+
+describe("analyzeProject", () => {
+  it("fails when package.json is missing", async () => {
+    const project = await tempProject();
+    const report = await analyzeProject(project, { includeRegistryMetadata: false });
+
+    expect(report.checks).toContainEqual(
+      expect.objectContaining({
+        id: "package-json-required",
+        status: "fail"
+      })
+    );
+  });
+
+  it("flags a missing lockfile for npm projects", async () => {
+    const project = await tempProject({
+      "package.json": JSON.stringify({
+        name: "missing-lock",
+        packageManager: "npm@10.0.0",
+        engines: { node: ">=24" },
+        scripts: { test: "vitest run", lint: "eslint .", typecheck: "tsc --noEmit" }
+      })
+    });
+
+    const report = await analyzeProject(project, { includeRegistryMetadata: false });
+
+    expect(report.checks).toContainEqual(
+      expect.objectContaining({
+        id: "lockfile-present",
+        status: "fail"
+      })
+    );
+  });
+
+  it("passes lockfile checks when the pinned manager matches", async () => {
+    const project = await tempProject({
+      "package.json": JSON.stringify({
+        name: "matching-lock",
+        packageManager: "npm@10.0.0",
+        engines: { node: ">=24" },
+        scripts: { test: "vitest run", lint: "eslint .", typecheck: "tsc --noEmit" }
+      }),
+      "package-lock.json": JSON.stringify({
+        name: "matching-lock",
+        lockfileVersion: 3,
+        packages: {}
+      })
+    });
+
+    const report = await analyzeProject(project, { includeRegistryMetadata: false });
+
+    expect(report.checks).toContainEqual(
+      expect.objectContaining({
+        id: "lockfile-manager-match",
+        status: "pass"
+      })
+    );
+    expect(report.checks).toContainEqual(
+      expect.objectContaining({
+        id: "package-lock-modern",
+        status: "pass"
+      })
+    );
+  });
+
+  it("fails runtime support when the minimum Node line is EOL", async () => {
+    const project = await tempProject({
+      "package.json": JSON.stringify({
+        name: "old-node",
+        packageManager: "npm@10.0.0",
+        engines: { node: ">=20" },
+        scripts: { test: "vitest run", lint: "eslint ." }
+      }),
+      "package-lock.json": JSON.stringify({
+        name: "old-node",
+        lockfileVersion: 3,
+        packages: {}
+      })
+    });
+
+    const report = await analyzeProject(project, {
+      includeRegistryMetadata: false,
+      now: new Date("2026-05-20T12:00:00.000Z")
+    });
+
+    expect(report.checks).toContainEqual(
+      expect.objectContaining({
+        id: "node-engine-supported",
+        status: "fail"
+      })
+    );
+  });
+
+  it("recommends pnpm when a project uses another package manager", async () => {
+    const project = await tempProject({
+      "package.json": JSON.stringify({
+        name: "npm-project",
+        packageManager: "npm@11.9.0",
+        engines: { node: ">=24" },
+        scripts: { test: "vitest run" }
+      }),
+      "package-lock.json": JSON.stringify({
+        name: "npm-project",
+        lockfileVersion: 3,
+        packages: {}
+      })
+    });
+
+    const report = await analyzeProject(project, { includeRegistryMetadata: false });
+
+    expect(report.tools).toContainEqual(
+      expect.objectContaining({
+        name: "pnpm",
+        present: false,
+        priority: "high"
+      })
+    );
+    expect(report.checks).toContainEqual(
+      expect.objectContaining({
+        id: "pnpm-security-profile",
+        status: "info"
+      })
+    );
+  });
+
+  it("warns pnpm projects that do not configure pnpm security settings", async () => {
+    const project = await tempProject({
+      "package.json": JSON.stringify({
+        name: "pnpm-without-security",
+        packageManager: "pnpm@11.1.0",
+        engines: { node: ">=24" },
+        scripts: { test: "vitest run" }
+      }),
+      "pnpm-lock.yaml": "lockfileVersion: '9.0'\n"
+    });
+
+    const report = await analyzeProject(project, { includeRegistryMetadata: false });
+
+    expect(report.checks).toContainEqual(
+      expect.objectContaining({
+        id: "pnpm-security-profile",
+        status: "pass"
+      })
+    );
+    expect(report.checks).toContainEqual(
+      expect.objectContaining({
+        id: "pnpm-workspace-security-config",
+        status: "warn"
+      })
+    );
+  });
+
+  it("passes pnpm security checks when the workspace enables recommended policies", async () => {
+    const project = await tempProject({
+      "package.json": JSON.stringify({
+        name: "pnpm-secure",
+        packageManager: "pnpm@11.1.0",
+        engines: { node: ">=24" },
+        scripts: { test: "vitest run" }
+      }),
+      "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+      "pnpm-workspace.yaml": [
+        "minimumReleaseAge: 1440",
+        "minimumReleaseAgeStrict: true",
+        "trustPolicy: no-downgrade",
+        "blockExoticSubdeps: true",
+        "allowBuilds:",
+        "  esbuild: true",
+        ""
+      ].join("\n")
+    });
+
+    const report = await analyzeProject(project, { includeRegistryMetadata: false });
+
+    expect(report.tools).toContainEqual(
+      expect.objectContaining({
+        name: "pnpm",
+        present: true
+      })
+    );
+    expect(report.checks).toContainEqual(
+      expect.objectContaining({
+        id: "pnpm-minimum-release-age",
+        status: "pass"
+      })
+    );
+    expect(report.checks).toContainEqual(
+      expect.objectContaining({
+        id: "pnpm-minimum-release-age-strict",
+        status: "pass"
+      })
+    );
+    expect(report.checks).toContainEqual(
+      expect.objectContaining({
+        id: "pnpm-trust-policy",
+        status: "pass"
+      })
+    );
+    expect(report.checks).toContainEqual(
+      expect.objectContaining({
+        id: "pnpm-build-approvals",
+        status: "pass"
+      })
+    );
+  });
+});
+
+async function tempProject(files: Record<string, string> = {}): Promise<string> {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "bestprac-"));
+  tempDirs.push(dir);
+
+  await Promise.all(
+    Object.entries(files).map(async ([filename, contents]) => {
+      await writeFile(path.join(dir, filename), contents);
+    })
+  );
+
+  return dir;
+}
