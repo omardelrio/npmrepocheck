@@ -1,6 +1,6 @@
 {
   "name": "pnpmcheker",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": false,
   "description": "Deterministic best-practice checker for pnpm and NPM-based projects.",
   "repository": {
