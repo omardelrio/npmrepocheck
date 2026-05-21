@@ -46,5 +46,5 @@ app.use((_request, response) => {
 });
 
 app.listen(port, () => {
-  console.log(`Bestprac running at http://localhost:${port}`);
+  console.log(`pnpmcheker running at http://localhost:${port}`);
 });

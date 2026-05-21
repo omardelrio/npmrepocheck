@@ -218,7 +218,7 @@ describe("analyzeProject", () => {
 });
 
 async function tempProject(files: Record<string, string> = {}): Promise<string> {
-  const dir = await mkdtemp(path.join(os.tmpdir(), "bestprac-"));
+  const dir = await mkdtemp(path.join(os.tmpdir(), "pnpmcheker-"));
   tempDirs.push(dir);
 
   await Promise.all(

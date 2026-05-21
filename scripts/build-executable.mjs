@@ -11,9 +11,9 @@ const execFileAsync = promisify(execFile);
 const root = process.cwd();
 const seaDir = path.join(root, "dist", "sea");
 const binDir = path.join(root, "dist", "bin");
-const bundlePath = path.join(seaDir, "bestprac.cjs");
+const bundlePath = path.join(seaDir, "pnpmcheker.cjs");
 const configPath = path.join(seaDir, "sea-config.json");
-const executableName = process.platform === "win32" ? "bestprac.exe" : "bestprac";
+const executableName = process.platform === "win32" ? "pnpmcheker.exe" : "pnpmcheker";
 const executablePath = path.join(binDir, executableName);
 const builder = process.env.BESTPRAC_EXECUTABLE_BUILDER ?? "auto";
 

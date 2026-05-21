@@ -43,5 +43,5 @@ jobs:
       - name: Lockfile lint
         run: pnpm lockfile:lint
 
-      - name: Bestprac
+      - name: pnpmcheker
         run: pnpm cli . --no-registry --fail-on warn

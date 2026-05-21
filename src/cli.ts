@@ -10,9 +10,9 @@ type FailOn = "fail" | "warn" | "never";
 const program = new Command();
 
 program
-  .name("bestprac")
+  .name("pnpmcheker")
   .version(CLI_VERSION)
-  .description("Check NPM-based projects for deterministic best-practice signals.")
+  .description("Check pnpm and NPM-based projects for deterministic best-practice signals.")
   .argument("[path]", "project path to analyze", process.cwd())
   .option("--no-registry", "skip npm registry metadata checks")
   .option("--json", "print the full report as JSON")
@@ -39,7 +39,7 @@ program
         await mkdir(path.dirname(outputPath), { recursive: true });
         await writeFile(outputPath, rendered, "utf8");
         if (!options.quiet) {
-          console.log(`Wrote Bestprac report to ${outputPath}`);
+          console.log(`Wrote pnpmcheker report to ${outputPath}`);
         }
       } else if (!options.quiet) {
         process.stdout.write(rendered);
@@ -57,7 +57,7 @@ program.parseAsync().catch((error) => {
 function renderTextReport(report: Awaited<ReturnType<typeof analyzeProject>>): string {
   const lines: string[] = [];
   const label = `${report.packageName ?? "unnamed package"} (${report.targetPath})`;
-  lines.push(`Bestprac report for ${label}`);
+  lines.push(`pnpmcheker report for ${label}`);
   lines.push(
     `Score: ${report.score.value}/100 | pass ${report.score.pass}, warn ${report.score.warn}, fail ${report.score.fail}, info ${report.score.info}`
   );

@@ -1,92 +1,116 @@
-# Bestprac
+# pnpmcheker
 
-Bestprac checks NPM-based projects for practical best-practice signals without relying on AI for the critical findings.
+Deterministic best-practice checks for pnpm and NPM-based JavaScript/TypeScript projects.
 
-The primary analyzer is deterministic. It reads local project files and reports on:
+`pnpmcheker` is designed for quick local audits, CI gates, and agent workflows. It does not rely on AI for core findings.
 
-- `package.json` presence and package manager pinning
-- lockfile presence, lockfile conflicts, and lockfile/package-manager mismatch
-- Node runtime support windows and upcoming expiration risk
-- committed npm token risk in `.npmrc`
-- pnpm adoption opportunities and pnpm security settings
-- test, lint, typecheck, CI, and dependency-update automation
-- developer tooling opportunities such as TypeScript, ESLint, Prettier, Vitest/Jest, lockfile-lint, and commit hooks
+## Quick Start
 
-Optional npm registry metadata checks enrich the report with package deprecation and stale package activity. These use the npm registry directly and do not use AI.
+Run against the current project:
 
-For projects using pnpm, Bestprac also checks for supply-chain hardening in `pnpm-workspace.yaml`:
+```bash
+npx --yes pnpmcheker@latest .
+```
 
-- `minimumReleaseAge: 1440` or higher
-- `minimumReleaseAgeStrict: true`
+Run deterministic local checks only:
+
+```bash
+npx --yes pnpmcheker@latest . --no-registry
+```
+
+Fail CI on warnings or failures:
+
+```bash
+npx --yes pnpmcheker@latest . --no-registry --fail-on warn
+```
+
+Emit JSON for automation:
+
+```bash
+npx --yes pnpmcheker@latest . --json --fail-on never
+```
+
+Write a report to disk:
+
+```bash
+npx --yes pnpmcheker@latest . --json --output pnpmcheker-report.json --fail-on never
+```
+
+## What It Checks
+
+- `package.json` presence and direct dependency declarations
+- lockfile presence, duplicate lockfiles, and package manager alignment
+- pinned `packageManager`
+- Node engine support and expiration risk
+- committed npm auth token risk in `.npmrc`
+- test, lint, and typecheck scripts
+- GitHub Actions CI
+- Dependabot or Renovate dependency update automation
+- pnpm adoption and pnpm security settings
+- developer tooling such as TypeScript, ESLint, Prettier, Vitest/Jest, lockfile-lint, lint-staged, and Husky
+- optional npm registry metadata for deprecated or stale direct dependencies
+
+For pnpm projects, it checks `pnpm-workspace.yaml` for supply-chain hardening:
+
+- `minimumReleaseAge`
+- `minimumReleaseAgeStrict`
 - `trustPolicy: no-downgrade`
-- `blockExoticSubdeps: true` or the modern pnpm default
-- build-script approvals from `pnpm approve-builds`
-
-## Run the App
-
-```bash
-pnpm install
-pnpm build
-pnpm start
-```
-
-Open `http://localhost:4174` and enter the absolute path to an npm project.
-
-For live development:
-
-```bash
-pnpm dev
-```
+- `blockExoticSubdeps`
+- dependency build-script approvals
 
 ## CLI
 
 ```bash
-pnpm cli /path/to/project
-pnpm cli /path/to/project --no-registry
-pnpm cli /path/to/project --json
-pnpm cli /path/to/project --json --output /tmp/bestprac-report.json --fail-on never
+pnpmcheker [options] [path]
 ```
 
-The CLI exits with code `1` when any failing check is present, which makes it usable in CI.
-
-Use `--fail-on warn` to fail on warnings and failures, or `--fail-on never` when an agent should always receive a parseable report.
-
-## Single Executable
-
-Build a native executable for the current platform:
-
-```bash
-pnpm build:exe
-```
-
-The output is written to `dist/bin/bestprac` on macOS/Linux or `dist/bin/bestprac.exe` on Windows.
-
-The builder creates a bundled CLI first, then produces a single executable. It auto-selects the best local builder:
-
-- Node SEA when the local Node binary supports `--build-sea` and contains the SEA fuse marker
-- Bun `build --compile` when Bun is available
-
-Force a builder with:
-
-```bash
-BESTPRAC_EXECUTABLE_BUILDER=bun pnpm build:exe
-BESTPRAC_EXECUTABLE_BUILDER=node-sea pnpm build:exe
-```
-
-## Codex Skill
-
-A local Codex skill was installed at:
+Arguments:
 
 ```text
-/Users/omardelrio/.codex/skills/bestprac-check
+path  Project path to analyze. Defaults to the current working directory.
 ```
 
-Agents can invoke it with `$bestprac-check`. Its wrapper script prefers the compiled executable and falls back to the development CLI:
+Options:
+
+```text
+-V, --version        Print the version.
+--no-registry        Skip npm registry metadata checks.
+--json               Print the full report as JSON.
+-o, --output <file>  Write the report to a file.
+--quiet              Suppress normal stdout. Errors still print to stderr.
+--fail-on <level>    Exit non-zero on fail, warn, or never. Default: fail.
+-h, --help           Print help.
+```
+
+## Exit Codes
+
+- `--fail-on fail`: exits `1` when any failing check is present.
+- `--fail-on warn`: exits `1` when any warning or failing check is present.
+- `--fail-on never`: exits `0` after a successful scan, even when findings exist.
+- CLI/runtime errors exit non-zero.
+
+## Examples
+
+Strict local CI gate:
 
 ```bash
-node /Users/omardelrio/.codex/skills/bestprac-check/scripts/run-bestprac.mjs /path/to/project --no-registry
+npx --yes pnpmcheker@latest . --no-registry --fail-on warn
 ```
 
-## Notes
+Network-enabled audit:
 
-Node release-line dates are embedded from the Node.js Release Working Group schedule and should be refreshed as upstream dates change.
+```bash
+npx --yes pnpmcheker@latest .
+```
+
+Agent-friendly JSON:
+
+```bash
+npx --yes pnpmcheker@latest . --json --fail-on never --quiet
+```
+
+Analyze another repo:
+
+```bash
+npx --yes pnpmcheker@latest /path/to/project --no-registry
+```
