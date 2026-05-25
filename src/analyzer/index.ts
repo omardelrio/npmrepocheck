@@ -14,6 +14,12 @@ interface LockfileInfo {
   version?: string;
 }
 
+interface PackageManagerInfo {
+  name?: string;
+  version?: string;
+  major?: number;
+}
+
 const LOCKFILES: Array<{ file: string; manager: LockfileInfo["manager"] }> = [
   { file: "package-lock.json", manager: "npm" },
   { file: "npm-shrinkwrap.json", manager: "npm" },
@@ -29,6 +35,9 @@ const DEPENDENCY_SECTIONS: DependencySection[] = [
   "optionalDependencies",
   "peerDependencies"
 ];
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- consumed by Task 2
+const MINIMUM_PNPM_MAJOR = 11;
 
 export async function analyzeProject(projectPath: string, options: AnalyzeOptions = {}): Promise<BestPracticeReport> {
   const targetPath = path.resolve(projectPath);
@@ -60,7 +69,8 @@ export async function analyzeProject(projectPath: string, options: AnalyzeOption
     evidence: [packageJsonPath]
   });
 
-  const packageManager = readString(packageJson.packageManager)?.split("@")[0];
+  const packageManagerInfo = parsePackageManager(packageJson.packageManager);
+  const packageManager = packageManagerInfo.name;
   const lockfiles = await detectLockfiles(targetPath);
 
   addLockfileChecks(checks, lockfiles, packageManager, packageJson);
@@ -565,7 +575,7 @@ async function addAutomationChecks(checks: PracticeCheck[], targetPath: string):
 async function suggestTools(targetPath: string, packageJson: JsonObject): Promise<ToolSuggestion[]> {
   const allDeps = new Set(getDirectDependencyNames(packageJson));
   const scripts = asObject(packageJson.scripts) ?? {};
-  const packageManager = readString(packageJson.packageManager)?.split("@")[0];
+  const packageManager = parsePackageManager(packageJson.packageManager).name;
   const hasTsconfig = await exists(path.join(targetPath, "tsconfig.json"));
   const hasEslintConfig = await anyExists(targetPath, [
     "eslint.config.js",
@@ -869,6 +879,38 @@ function readNumber(value: unknown): number | undefined {
     return Number.isFinite(parsed) ? parsed : undefined;
   }
   return undefined;
+}
+
+function parsePackageManager(value: unknown): PackageManagerInfo {
+  const field = readString(value);
+  if (!field) {
+    return {};
+  }
+
+  const atIndex = field.indexOf("@");
+  if (atIndex === -1) {
+    const name = field.trim();
+    return name.length > 0 ? { name } : {};
+  }
+
+  const name = field.slice(0, atIndex).trim() || undefined;
+  // Strip the integrity-hash suffix (e.g. "11.1.3+sha512...") before reading the version.
+  const rawVersion = field
+    .slice(atIndex + 1)
+    .split("+")[0]
+    .trim();
+  const version = rawVersion.length > 0 ? rawVersion : undefined;
+
+  return { name, version, major: parseMajor(version) };
+}
+
+function parseMajor(version: string | undefined): number | undefined {
+  if (!version) {
+    return undefined;
+  }
+
+  const match = /^\s*(\d+)/.exec(version);
+  return match ? Number(match[1]) : undefined;
 }
 
 export async function isDirectory(filePath: string): Promise<boolean> {
