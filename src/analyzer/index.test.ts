@@ -261,6 +261,100 @@ describe("analyzeProject", () => {
     expect(report.checks.some((check) => check.id === "pnpm-version-supported")).toBe(false);
   });
 
+  it("warns when packageManager pins pnpm@10 (just below the supported floor)", async () => {
+    const project = await tempProject({
+      "package.json": JSON.stringify({
+        name: "pnpm-ten",
+        packageManager: "pnpm@10.9.0",
+        engines: { node: ">=24" },
+        scripts: { test: "vitest run" }
+      }),
+      "pnpm-lock.yaml": "lockfileVersion: '9.0'\n"
+    });
+
+    const report = await analyzeProject(project, { includeRegistryMetadata: false });
+
+    expect(report.checks).toContainEqual(
+      expect.objectContaining({
+        id: "pnpm-version-supported",
+        status: "warn"
+      })
+    );
+  });
+
+  it("passes lockfile consistency when the pnpm lockfile version matches the pinned major", async () => {
+    const project = await tempProject({
+      "package.json": JSON.stringify({
+        name: "pnpm-consistent",
+        packageManager: "pnpm@11.1.0",
+        engines: { node: ">=24" },
+        scripts: { test: "vitest run" }
+      }),
+      "pnpm-lock.yaml": "lockfileVersion: '9.0'\n"
+    });
+
+    const report = await analyzeProject(project, { includeRegistryMetadata: false });
+
+    expect(report.checks).toContainEqual(
+      expect.objectContaining({
+        id: "pnpm-lockfile-version-consistent",
+        status: "pass"
+      })
+    );
+  });
+
+  it("fails lockfile consistency when the pnpm lockfile predates the pinned pnpm", async () => {
+    const project = await tempProject({
+      "package.json": JSON.stringify({
+        name: "pnpm-stale-lock",
+        packageManager: "pnpm@11.1.0",
+        engines: { node: ">=24" },
+        scripts: { test: "vitest run" }
+      }),
+      "pnpm-lock.yaml": "lockfileVersion: '6.0'\n"
+    });
+
+    const report = await analyzeProject(project, { includeRegistryMetadata: false });
+
+    expect(report.checks).toContainEqual(
+      expect.objectContaining({
+        id: "pnpm-lockfile-version-consistent",
+        status: "fail"
+      })
+    );
+  });
+
+  it("skips lockfile consistency when pnpm is detected only via the lockfile", async () => {
+    const project = await tempProject({
+      "package.json": JSON.stringify({
+        name: "pnpm-lock-only-consistency",
+        engines: { node: ">=24" },
+        scripts: { test: "vitest run" }
+      }),
+      "pnpm-lock.yaml": "lockfileVersion: '9.0'\n"
+    });
+
+    const report = await analyzeProject(project, { includeRegistryMetadata: false });
+
+    expect(report.checks.some((check) => check.id === "pnpm-lockfile-version-consistent")).toBe(false);
+  });
+
+  it("skips lockfile consistency when both the pinned pnpm and the lockfile predate 9", async () => {
+    const project = await tempProject({
+      "package.json": JSON.stringify({
+        name: "pnpm-eight",
+        packageManager: "pnpm@8.15.0",
+        engines: { node: ">=24" },
+        scripts: { test: "vitest run" }
+      }),
+      "pnpm-lock.yaml": "lockfileVersion: '6.0'\n"
+    });
+
+    const report = await analyzeProject(project, { includeRegistryMetadata: false });
+
+    expect(report.checks.some((check) => check.id === "pnpm-lockfile-version-consistent")).toBe(false);
+  });
+
   it("passes pnpm security checks when the workspace enables recommended policies", async () => {
     const project = await tempProject({
       "package.json": JSON.stringify({
