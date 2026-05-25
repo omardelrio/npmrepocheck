@@ -36,7 +36,6 @@ const DEPENDENCY_SECTIONS: DependencySection[] = [
   "peerDependencies"
 ];
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- consumed by Task 2
 const MINIMUM_PNPM_MAJOR = 11;
 
 export async function analyzeProject(projectPath: string, options: AnalyzeOptions = {}): Promise<BestPracticeReport> {
@@ -75,6 +74,7 @@ export async function analyzeProject(projectPath: string, options: AnalyzeOption
 
   addLockfileChecks(checks, lockfiles, packageManager, packageJson);
   await addPnpmSecurityChecks(checks, targetPath, lockfiles, packageManager);
+  addPnpmVersionChecks(checks, packageManagerInfo, lockfiles);
   addRuntimeChecks(checks, packageJson, now);
   await addNpmConfigChecks(checks, targetPath);
   addScriptChecks(checks, packageJson);
@@ -495,6 +495,58 @@ async function addPnpmSecurityChecks(
       ? undefined
       : "Run pnpm approve-builds and commit the resulting build-script allow/deny policy."
   });
+}
+
+function addPnpmVersionChecks(
+  checks: PracticeCheck[],
+  packageManager: PackageManagerInfo,
+  lockfiles: LockfileInfo[]
+): void {
+  const pnpmLock = lockfiles.find((lockfile) => lockfile.manager === "pnpm");
+  const usingPnpm = packageManager.name === "pnpm" || pnpmLock !== undefined;
+  if (!usingPnpm) {
+    return;
+  }
+
+  const pinnedPnpm = packageManager.name === "pnpm";
+  const major = pinnedPnpm ? packageManager.major : undefined;
+
+  if (major !== undefined && major >= MINIMUM_PNPM_MAJOR) {
+    checks.push({
+      id: "pnpm-version-supported",
+      category: "security",
+      status: "pass",
+      title: "pnpm is pinned to a supported major",
+      summary: `packageManager pins pnpm ${packageManager.version} (>= ${MINIMUM_PNPM_MAJOR}).`
+    });
+  } else if (major !== undefined) {
+    checks.push({
+      id: "pnpm-version-supported",
+      category: "security",
+      status: "warn",
+      title: "pnpm is pinned below the recommended major",
+      summary: `packageManager pins pnpm ${packageManager.version}, which is older than ${MINIMUM_PNPM_MAJOR}.`,
+      recommendation: `Upgrade with corepack use pnpm@${MINIMUM_PNPM_MAJOR} and regenerate pnpm-lock.yaml so the release-age, trust-policy, and build-approval settings this tool checks are available.`
+    });
+  } else if (pinnedPnpm) {
+    checks.push({
+      id: "pnpm-version-supported",
+      category: "security",
+      status: "warn",
+      title: "pnpm version is not pinned",
+      summary: "packageManager names pnpm but does not pin a version.",
+      recommendation: `Pin an explicit version such as packageManager: pnpm@${MINIMUM_PNPM_MAJOR} so the toolchain is reproducible.`
+    });
+  } else {
+    checks.push({
+      id: "pnpm-version-supported",
+      category: "security",
+      status: "info",
+      title: "pnpm version is not declared",
+      summary: "A pnpm lockfile is present but packageManager does not pin pnpm.",
+      recommendation: `Add packageManager: pnpm@${MINIMUM_PNPM_MAJOR} so the pnpm version is pinned and reproducible.`
+    });
+  }
 }
 
 function addScriptChecks(checks: PracticeCheck[], packageJson: JsonObject): void {

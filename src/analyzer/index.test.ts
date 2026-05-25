@@ -162,6 +162,105 @@ describe("analyzeProject", () => {
     );
   });
 
+  it("passes the pnpm version check when packageManager pins pnpm 11 or newer", async () => {
+    const project = await tempProject({
+      "package.json": JSON.stringify({
+        name: "pnpm-eleven",
+        packageManager: "pnpm@11.1.0",
+        engines: { node: ">=24" },
+        scripts: { test: "vitest run" }
+      }),
+      "pnpm-lock.yaml": "lockfileVersion: '9.0'\n"
+    });
+
+    const report = await analyzeProject(project, { includeRegistryMetadata: false });
+
+    expect(report.checks).toContainEqual(
+      expect.objectContaining({
+        id: "pnpm-version-supported",
+        status: "pass"
+      })
+    );
+  });
+
+  it("warns when packageManager pins a pnpm older than 11", async () => {
+    const project = await tempProject({
+      "package.json": JSON.stringify({
+        name: "pnpm-nine",
+        packageManager: "pnpm@9.15.0",
+        engines: { node: ">=24" },
+        scripts: { test: "vitest run" }
+      }),
+      "pnpm-lock.yaml": "lockfileVersion: '9.0'\n"
+    });
+
+    const report = await analyzeProject(project, { includeRegistryMetadata: false });
+
+    expect(report.checks).toContainEqual(
+      expect.objectContaining({
+        id: "pnpm-version-supported",
+        status: "warn"
+      })
+    );
+  });
+
+  it("warns when packageManager names pnpm without a version", async () => {
+    const project = await tempProject({
+      "package.json": JSON.stringify({
+        name: "pnpm-unversioned",
+        packageManager: "pnpm",
+        engines: { node: ">=24" },
+        scripts: { test: "vitest run" }
+      }),
+      "pnpm-lock.yaml": "lockfileVersion: '9.0'\n"
+    });
+
+    const report = await analyzeProject(project, { includeRegistryMetadata: false });
+
+    expect(report.checks).toContainEqual(
+      expect.objectContaining({
+        id: "pnpm-version-supported",
+        status: "warn"
+      })
+    );
+  });
+
+  it("reports info when pnpm is detected only via the lockfile", async () => {
+    const project = await tempProject({
+      "package.json": JSON.stringify({
+        name: "pnpm-lock-only",
+        engines: { node: ">=24" },
+        scripts: { test: "vitest run" }
+      }),
+      "pnpm-lock.yaml": "lockfileVersion: '9.0'\n"
+    });
+
+    const report = await analyzeProject(project, { includeRegistryMetadata: false });
+
+    expect(report.checks).toContainEqual(
+      expect.objectContaining({
+        id: "pnpm-version-supported",
+        status: "info"
+      })
+    );
+  });
+
+  it("does not add the pnpm version check for non-pnpm projects", async () => {
+    const project = await tempProject({
+      "package.json": JSON.stringify({
+        name: "npm-only",
+        packageManager: "npm@10.0.0",
+        engines: { node: ">=24" },
+        scripts: { test: "vitest run" }
+      }),
+      "package-lock.json": JSON.stringify({ name: "npm-only", lockfileVersion: 3, packages: {} })
+    });
+
+    const report = await analyzeProject(project, { includeRegistryMetadata: false });
+
+    expect(report.checks.some((check) => check.id === "pnpm-version-supported")).toBe(false);
+  });
+
   it("passes pnpm security checks when the workspace enables recommended policies", async () => {
     const project = await tempProject({
       "package.json": JSON.stringify({
