@@ -46,7 +46,8 @@ npx --yes pnpmcheker@latest . --json --output pnpmcheker-report.json --fail-on n
 - test, lint, and typecheck scripts
 - GitHub Actions CI
 - Dependabot or Renovate dependency update automation
-- pnpm adoption and pnpm security settings
+- pnpm adoption, the pinned pnpm version (pnpm 11 or newer recommended), and pnpm security settings
+- pnpm lockfile version consistency with the pinned `packageManager`
 - developer tooling such as TypeScript, ESLint, Prettier, Vitest/Jest, lockfile-lint, lint-staged, and Husky
 - optional npm registry metadata for deprecated or stale direct dependencies
 
