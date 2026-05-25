@@ -45,6 +45,7 @@
     "lockfile:lint": "node scripts/lint-pnpm-lockfile.mjs",
     "pack:dry-run": "npm pack --dry-run",
     "prepare": "husky",
+    "prepublishOnly": "npm run build && npm test",
     "test": "vitest run --config vitest.config.ts",
     "typecheck": "tsc --noEmit"
   },
